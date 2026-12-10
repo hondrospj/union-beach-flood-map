@@ -1,0 +1,98 @@
+{
+  "schema": "nj-floodmapper-gauge-pipeline-v2",
+  "releaseVersion": "20260920-nj-universal-v2",
+  "town": "Union Beach Borough",
+  "repo": "Union-Beach-Borough-floodmapper",
+  "sourcePrecedence": [
+    "primary-keansburg-daily-and-continuous",
+    "bias-corrected-noaa-historical-fill"
+  ],
+  "primaryUsgs": {
+    "stationId": "01407081",
+    "stationName": "Keansburg"
+  },
+  "noaaHistoricalFill": {
+    "stationId": "8531680",
+    "stationName": "Sandy Hook, New Jersey",
+    "region": "sandy-hook",
+    "biasCorrectionFt": 0.053,
+    "correctionApplication": "corrected NOAA NAVD88 = raw NOAA NAVD88 + biasCorrectionFt"
+  },
+  "officialUsgsCrestTruth": {
+    "stationId": "01407081",
+    "stationName": "Raritan Bay at Keansburg, NJ",
+    "sourceUrl": "https://waterservices.usgs.gov/nwis/dv/?format=json&sites=01407081&startDT=2000-10-01&parameterCd=72279,00065&statCd=00021",
+    "sandyCrestSource": "https://pubs.usgs.gov/of/2013/1043/pdf/ofr2013-1043.pdf#page=24"
+  },
+  "calibration": {
+    "schema": "noaa-to-usgs-daily-high-offset-v2",
+    "pairKey": "01407081:sandy-hook",
+    "primaryUsgsGaugeId": "01407081",
+    "noaaRegion": "sandy-hook",
+    "noaaStationId": "8531680",
+    "noaaStationName": "Sandy Hook, New Jersey",
+    "method": "constant robust vertical offset = median(USGS local-day peak NAVD88 - NOAA verified hourly local-day peak NAVD88), fit on complete calendar years 2021-2025; 3-IQR difference screen; leave-one-year-out validation",
+    "application": "correctedNoaaNavd88Ft = rawNoaaNavd88Ft + offsetFt",
+    "overlap": {
+      "startDate": "2021-01-01",
+      "endDate": "2025-12-31",
+      "rawDays": 1826,
+      "acceptedDays": 1804,
+      "excludedDays": 22
+    },
+    "offsetFt": 0.053,
+    "validation": {
+      "medianResidualFt": 0,
+      "maeFt": 0.0567,
+      "rmseFt": 0.0748,
+      "folds": [
+        {
+          "year": 2021,
+          "samples": 361,
+          "trainingOffsetFt": 0.048,
+          "medianBiasFt": 0.022,
+          "maeFt": 0.0627,
+          "rmseFt": 0.082
+        },
+        {
+          "year": 2022,
+          "samples": 360,
+          "trainingOffsetFt": 0.054,
+          "medianBiasFt": -0.007,
+          "maeFt": 0.056,
+          "rmseFt": 0.0744
+        },
+        {
+          "year": 2023,
+          "samples": 361,
+          "trainingOffsetFt": 0.055,
+          "medianBiasFt": -0.013,
+          "maeFt": 0.0562,
+          "rmseFt": 0.0728
+        },
+        {
+          "year": 2024,
+          "samples": 363,
+          "trainingOffsetFt": 0.054,
+          "medianBiasFt": -0.006,
+          "maeFt": 0.0531,
+          "rmseFt": 0.0704
+        },
+        {
+          "year": 2025,
+          "samples": 359,
+          "trainingOffsetFt": 0.052,
+          "medianBiasFt": 0.002,
+          "maeFt": 0.0569,
+          "rmseFt": 0.0759
+        }
+      ]
+    },
+    "provenance": {
+      "usgsArchive": "../../2026-08-10/gene/work/gauge-archives/01407081.json",
+      "noaaArchive": "work/data/noaa-overlap/sandy-hook.json",
+      "usgsSource": "https://waterdata.usgs.gov/monitoring-location/USGS-01407081/",
+      "noaaSource": "https://tidesandcurrents.noaa.gov/stationhome.html?id=8531680"
+    }
+  }
+}

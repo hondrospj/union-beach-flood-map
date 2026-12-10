@@ -1,0 +1,176 @@
+{
+  "pageTitle": "Union Beach Flood Mapper",
+  "mapTitle": "Union Beach Flood Mapper",
+  "brandTitleLine1": "Union Beach",
+  "brandTitleLine2": "Flood Mapper",
+  "data": {
+    "forecastPath": "./forecast.json",
+    "observedPath": "./observed.json",
+    "observed15MinPath": "./observed15min.json",
+    "observedArchiveIndexPath": "./observed_archive_index.json",
+    "surrogateArchiveIndexPath": "./surrogate_archive_index.json",
+    "surrogateHourlyPath": "./surrogate_hourly.json",
+    "topTidesPath": "./toptides.json",
+    "returnIntervalsPath": "./return_intervals.json",
+    "canonicalDailyPath": "./canonical_daily_v2.json",
+    "returnLevelsPath": "./return_interval_levels_v2.json"
+  },
+  "bunny": {
+    "storageZoneId": "5907481",
+    "cdnBaseUrl": "https://floodmapperv1.b-cdn.net"
+  },
+  "assets": {
+    "titleLogoPath": null,
+    "titleLogoAlt": "",
+    "partnerLogoPath": "https://floodmapperv1.b-cdn.net/Logos/ShorelySafe.jpg",
+    "partnerLogoFallbackPath": "https://floodmapperv1.b-cdn.net/Logos/ShorelySafe.jpg",
+    "partnerLogoAlt": "ShorelySafe",
+    "rightRailLogoPath": "https://floodmapperv1.b-cdn.net/Logos/ShorelySafe.jpg",
+    "rightRailLogoAlt": "ShorelySafe",
+    "localBrandFallbackPath": "assets/shorelysafe-logo-ui.webp"
+  },
+  "links": {
+    "partnerUrl": "https://cupajoe.live",
+    "partnerAriaLabel": "Visit cupajoe.live"
+  },
+  "site": {
+    "name": "Union Beach Borough",
+    "municipalityName": "Union Beach Borough",
+    "county": "MONMOUTH",
+    "usgsGaugeId": "01407081",
+    "noaaGaugeId": "8531680",
+    "petssGaugeId": "8531592",
+    "gaugeName": "Keansburg"
+  },
+  "datums": {
+    "helpText": "Changing the reference changes the number shown, not the mapped flood area.",
+    "navd88OffsetFromMllwFt": -2.92,
+    "offsets": {
+      "navd88": 0,
+      "mllw": 2.92
+    }
+  },
+  "thresholds": {
+    "mllw": {
+      "minor": 7,
+      "moderate": 8,
+      "major": 9
+    },
+    "navd88": {
+      "minor": 4.08,
+      "moderate": 5.08,
+      "major": 6.08
+    }
+  },
+  "overlays": {
+    "depthPngPrefix": "UnionBeachBoroughDepth",
+    "stagePngPrefix": "UnionBeachBoroughStage",
+    "depthRoots": [
+      "./assets/connected-v2/DepthPNGs/Union%20Beach%20Borough/"
+    ],
+    "dynamicRoots": [
+      "./assets/connected-v2/StagePNGs/Union%20Beach%20Borough/"
+    ],
+    "boundsWgs84": {
+      "south": 40.437386683097365,
+      "west": -74.18963684748576,
+      "north": 40.458639949010916,
+      "east": -74.14684089175462
+    },
+    "cacheVersions": {
+      "depth": "20261210-union-beach-shorefront",
+      "dynamic": "20261210-union-beach-shorefront",
+      "hydraulic": "keansburg-naccs-v3"
+    },
+    "depthQueryPngPath": "./assets/connected-v2/COGs/Union%20Beach%20Borough/UnionBeachBoroughHydraulicQuery5ft.png?v=keansburg-naccs-v3",
+    "stageCodeScale": 10,
+    "stageCodeWidth": 3,
+    "connectionCodeOffset": 0
+  },
+  "addressLookup": {
+    "title": "Find a Union Beach Borough Address",
+    "displayName": "Union Beach Borough",
+    "city": "Union Beach Borough",
+    "state": "NJ",
+    "stateName": "New Jersey",
+    "countryCode": "us",
+    "sourceCountry": "USA",
+    "postalCode": "",
+    "placeholder": "Example: 123 Main St",
+    "buttonText": "Search Union Beach Borough",
+    "bbox": {
+      "west": -74.1896302,
+      "south": 40.4373916,
+      "east": -74.1468522,
+      "north": 40.4586299
+    },
+    "geocodeCenter": {
+      "lat": 40.4480107,
+      "lon": -74.1682412
+    },
+    "searchDistanceMeters": 9000
+  },
+  "alerts": {
+    "zoneCodes": []
+  },
+  "exportSlug": "Union-Beach-Borough-floodmapper",
+  "boundary": {
+    "boundaryUrl": "Boundaries/Union Beach Borough.geojson",
+    "bunnyBoundaryPath": "Boundaries/Union Beach Borough.geojson",
+    "queryUrl": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/NJ_Municipalities_3857/FeatureServer/0/query",
+    "outFields": "NAME,COUNTY,MUN,MUN_LABEL,MUN_TYPE,GNIS_NAME",
+    "queryCandidates": [
+      "MUN_LABEL = 'Union Beach Borough'",
+      "NAME = 'Union Beach Borough'"
+    ]
+  },
+  "map": {
+    "center": {
+      "lat": 40.4480107,
+      "lon": -74.1682412
+    }
+  },
+  "nwsPoint": {
+    "lat": 40.4480107,
+    "lon": -74.1682412
+  },
+  "observed": {
+    "usgsGaugeId": "01407081",
+    "usgsParameterCd": "72279",
+    "primaryArchiveStartDate": "2007-10-01",
+    "sourcePrecedence": [
+      "primary-keansburg-daily-and-continuous",
+      "bias-corrected-noaa-historical-fill"
+    ],
+    "surrogate": {
+      "enabled": true,
+      "key": "sandy-hook",
+      "stationId": "8531680",
+      "stationName": "Sandy Hook, New Jersey",
+      "stationShort": "Sandy Hook",
+      "hostRepo": "Union-Beach-Borough-floodmapper",
+      "indexPath": "surrogate_archive_index.json",
+      "hourlyPath": "surrogate_hourly.json",
+      "shardPath": "observed_archive/sandy-hook/{year}.json",
+      "indexUrl": "./surrogate_archive_index.json",
+      "hourlyUrl": "./surrogate_hourly.json",
+      "shardPathTemplate": "./observed_archive/sandy-hook/{year}.json",
+      "biasCorrectionFt": 0.053,
+      "calibrationPairKey": "01407081:sandy-hook"
+    },
+    "crestStationId": "01407081"
+  },
+  "parcels": {},
+  "release": {
+    "reference": "North Wildwood Floodmapper V2",
+    "version": "20260920-nj-universal-v2",
+    "policy": "Primary USGS continuous record; bias-corrected regional NOAA record fills missing history; the nearest official USGS storm-tide crest overwrites the same date as absolute truth.",
+    "uiReferenceCommit": "1b945fee99636a6cd9163781e28b334f304880e0"
+  },
+  "structures": {},
+  "schema": "nj-floodmapper-v2-config",
+  "repo": "Union-Beach-Borough-floodmapper",
+  "releaseVersion": "20260920-nj-universal-v2",
+  "terrain": "./terrain_provenance.json",
+  "pipelineFile": "gauge_pipeline_v2.json"
+}

@@ -1,0 +1,77 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "USACE shorefront dune",
+    "geometrySource": "Approximate crest traced from 2025 NJOGIS six-inch orthophotos and centered on the USGS 1 m DEM ridge.",
+    "designCrestFtNAVD88": 16,
+    "terrainSource": "USGS 3DEP NJ_NE6County_B23, 1 m bare-earth elevation",
+    "projectUrl": "https://www.nan.usace.army.mil/Media/Fact-Sheets/Fact-Sheet-Article-View/Article/487656/fact-sheet-raritan-bay-and-sandy-hook-bay-union-beach-nj/",
+    "designUrl": "https://www.nan.usace.army.mil/Portals/37/docs/civilworks/projects/nj/coast/UNBE/03AppendixAEngineeringandDesign20170626wsubs.pdf",
+    "imageryUrl": "https://www.nj.gov/njgin/edata/imagery/"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [
+        -74.1743467,
+        40.4549118
+      ],
+      [
+        -74.1733865,
+        40.4541624
+      ],
+      [
+        -74.1731328,
+        40.4538878
+      ],
+      [
+        -74.1726365,
+        40.4534888
+      ],
+      [
+        -74.1719678,
+        40.4529881
+      ],
+      [
+        -74.1717295,
+        40.452779
+      ],
+      [
+        -74.171448,
+        40.4526057
+      ],
+      [
+        -74.1712617,
+        40.4524374
+      ],
+      [
+        -74.1702402,
+        40.4516518
+      ],
+      [
+        -74.1697208,
+        40.4513405
+      ],
+      [
+        -74.1692445,
+        40.4510912
+      ],
+      [
+        -74.1679208,
+        40.4503333
+      ],
+      [
+        -74.1667373,
+        40.4497039
+      ],
+      [
+        -74.1661091,
+        40.4493416
+      ],
+      [
+        -74.1658921,
+        40.4492008
+      ]
+    ]
+  }
+}

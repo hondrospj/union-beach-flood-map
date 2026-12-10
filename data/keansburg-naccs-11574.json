@@ -1,0 +1,27 @@
+{
+  "study": "USACE North Atlantic Coast Comprehensive Study",
+  "savePointId": 11574,
+  "longitude": -74.1508,
+  "latitude": 40.4516,
+  "datum": "NAVD88",
+  "units": "meters",
+  "returnPeriodYears": 10000,
+  "annualExceedanceProbability": 0.0001,
+  "field": "WL_ARI_10000",
+  "meanWaterLevelM": 7.150982148454203,
+  "upper95WaterLevelM": 8.1,
+  "featureUrl": "https://services.northeastoceandata.org/arcgis1/rest/services/NACCS/NACCS/MapServer/1/10590",
+  "tableUrl": "https://services.northeastoceandata.org/arcgis1/rest/services/NACCS/NACCS/MapServer/1/10590/attachments/43242",
+  "metadataUrl": "https://www.northeastoceandata.org/files/metadata/NACCS/NACCS_FileGeodatabase_metadata.pdf",
+  "selection": {
+    "referenceGauge": "USGS-01407081",
+    "referenceLatitude": 40.4491666666667,
+    "referenceLongitude": -74.1475,
+    "gaugeUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/USGS-01407081?f=json",
+    "queryUrl": "https://services.northeastoceandata.org/arcgis1/rest/services/NACCS/NACCS/MapServer/1/query?geometry=-74.19%2C40.42%2C-74.10%2C40.48&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&returnGeometry=true&f=pjson",
+    "candidateCount": 24,
+    "greatCircleDistanceM": 388.8,
+    "secondNearestSavePointId": 11555,
+    "secondNearestDistanceM": 1096.5
+  }
+}

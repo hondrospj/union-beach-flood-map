@@ -1,0 +1,55 @@
+{
+  "schema": "nj-floodmapper-lidar-provenance-v2",
+  "municipality": "Union Beach Borough",
+  "county": "MONMOUTH",
+  "sourceService": "USGS 3DEP Bare Earth DEM Dynamic ImageServer",
+  "sourceServiceUrl": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer",
+  "lidar": {
+    "project": "NJ Northeast Six County LiDAR",
+    "projectId": "NJ_NE6County_B23",
+    "qualityLevel": "USGS QL2",
+    "nativeResolutionMeters": 1,
+    "projectAcquisitionStart": "2023-04-13",
+    "projectAcquisitionEnd": "2025-04-09",
+    "tilePublished": "2026-09-17",
+    "shorefrontTileUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NJ_NE6County_B23/TIFF/USGS_1M_18_x57y448_NJ_NE6County_B23.tif"
+  },
+  "processing": {
+    "requestedIntermediateResolutionFeet": 1,
+    "requestedIntermediateResolutionMeters": 0.3048,
+    "sourceServiceInterpolation": "cubic convolution",
+    "browserCatalogResolutionFeet": 5,
+    "browserCatalogResolutionMeters": 1.524,
+    "browserResampling": "cubic spline from one-foot intermediate tiles",
+    "reason": "The one-foot intermediate retains road crowns, curbs, channels, and narrow barriers before the five-foot web catalog is produced; upsampling does not create detail beyond the native LiDAR.",
+    "verticalDatum": "NAVD88",
+    "outputVerticalUnits": "feet"
+  },
+  "boundsWgs84": {
+    "south": 40.4373916,
+    "west": -74.1896302,
+    "north": 40.4586299,
+    "east": -74.1468522
+  },
+  "boundaryPath": "assets/shorefront/model-coverage.geojson",
+  "catalog": {
+    "townFolder": "Union Beach Borough",
+    "prefix": "UnionBeachBorough",
+    "thresholdsNavd88Ft": {
+      "minor": 4.08,
+      "moderate": 5.08,
+      "major": 6.08
+    },
+    "stageMinimumFt": 0,
+    "stageMaximumFt": 23.5,
+    "stageStepFt": 0.1
+  },
+  "releaseVersion": "20261210-union-beach-shorefront",
+  "municipalBoundaryPath": "Boundaries/Union Beach Borough.geojson",
+  "shorefront": {
+    "alignmentPath": "assets/shorefront/dune-crest.geojson",
+    "coverageExtensionPath": "assets/shorefront/model-extension.geojson",
+    "elevationMethod": "Use the measured 3DEP ground surface across the dune and nourished shorefront. The USACE design crest is project context only.",
+    "scope": "Present terrain for all water levels, including historical gauge replays. Static tidal connectivity excludes erosion, breach and wave runup."
+  }
+}
