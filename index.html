@@ -3665,6 +3665,7 @@ function parseStoredLocalNyToDate(timeEST) {
       if (getObservedDayRecord(dateStr)?.isHistoricalEstimate) return true;
       const source = getObservedArchiveSourceForDate(dateStr);
       await ensureObservedArchiveYear(source, String(dateStr).slice(0, 4));
+      if (source === "stone-harbor") await fillUnpublishedObservedDay(dateStr);
       // December 31 needs the following year's real midnight endpoint.
       const nextDate = addDaysToDateKey(dateStr, 1);
       if (source === "lewes" && nextDate.slice(0, 4) !== dateStr.slice(0, 4)
@@ -12181,7 +12182,7 @@ function formatSelectedObservedDate(dateStr) {
 
       const byDate = new Map();
       rows
-        .sort((a, b) => String(a.displayTimeEST).localeCompare(String(b.displayTimeEST)))
+        .sort((a, b) => a.timeUtc.localeCompare(b.timeUtc))
         .forEach(row => {
           if (!byDate.has(row.observedDate)) byDate.set(row.observedDate, []);
           byDate.get(row.observedDate).push(row);
@@ -12201,23 +12202,109 @@ function formatSelectedObservedDate(dateStr) {
       });
     }
 
+    // USGS parameter 72279 is tidal elevation in NAVD88 feet. Use the same
+    // gauge and datum as the town archive. No forecast values enter Past.
+    function checkedGaugeRows(doc, site, start, end, legacy = false) {
+      const readings = new Map();
+      const add = (stamp, raw) => {
+        const t = Date.parse(stamp);
+        const level = normalizeStageValue(raw);
+        if (!Number.isFinite(level) || Math.abs(level) >= 100) return;
+        if (!/(Z|[+-]\d\d:\d\d)$/.test(stamp) || !Number.isFinite(t) || t < start || t > end ||
+            (readings.has(t) && readings.get(t) !== level)) throw Error("Invalid USGS observation time");
+        readings.set(t, level);
+      };
+      if (legacy) {
+        const list = doc?.value?.timeSeries;
+        const v = list?.[0]?.variable;
+        if (list?.length !== 1 || list[0].sourceInfo?.siteCode?.[0]?.value !== site ||
+            v?.variableCode?.[0]?.value !== "72279" || v?.unit?.unitCode !== "ft" ||
+            !/\bNAVD88\b/.test(v?.variableName)) throw Error("Unexpected USGS gauge or datum");
+        for (const group of list[0].values) for (const row of group.value) {
+          if (String(row.value) !== String(v.noDataValue)) add(row.dateTime, row.value);
+        }
+      } else {
+        if (doc?.type !== "FeatureCollection" || !Array.isArray(doc.features) ||
+            doc.features.length > 1000 || doc.features.length !== doc.numberReturned || doc.links?.some(link => link.rel === "next"))
+          throw Error("Incomplete USGS observations");
+        for (const {properties: p} of doc.features) {
+          if (p.monitoring_location_id !== "USGS-" + site || p.parameter_code !== "72279" ||
+              p.statistic_id !== "00011" || p.unit_of_measure !== "ft")
+            throw Error("Unexpected USGS gauge or units");
+          if (p.approval_status === "Provisional" || p.approval_status === "Approved") add(p.time, p.value);
+        }
+      }
+      if (!readings.size || Math.max(...readings.keys()) < end - 6 * 3600000)
+        throw Error("USGS observations delayed");
+      const value = Array.from(readings, ([t, value]) => ({ dateTime: new Date(t).toISOString(), value }));
+      return normalizeUsgsIvObservedDays({ value: { timeSeries: [{ values: [{ value }] }] } });
+    }
+
     async function fetchRecentUsgsObservedDays(startDate, endDate) {
       const site = getUsgsObservedSiteId();
-      if (!site || !startDate || !endDate || compareDateKeys(startDate, endDate) > 0) return [];
-      const url = new URL("https://waterservices.usgs.gov/nwis/iv/");
-      const startInstant = parseStoredLocalNyToDate(startDate + "T00:00");
-      const endOfDayInstant = parseStoredLocalNyToDate(endDate + "T23:59");
-      const endInstant = endOfDayInstant && endOfDayInstant.getTime() < Date.now() ? endOfDayInstant : new Date();
-      url.searchParams.set("format", "json");
-      url.searchParams.set("sites", site);
-      url.searchParams.set("parameterCd", getUsgsObservedParameterCd());
-      const usgsIso = value => value.toISOString().replace(/\.\d{3}Z$/, "Z");
-      url.searchParams.set("startDT", startInstant ? usgsIso(startInstant) : startDate);
-      url.searchParams.set("endDT", usgsIso(endInstant));
-      url.searchParams.set("siteStatus", "all");
-      const data = await fetchJson(url.href, { timeoutMs: 15000 });
-      return normalizeUsgsIvObservedDays(data);
+      if (site !== V41_TOWN.gauge || getUsgsObservedParameterCd() !== "72279")
+        throw Error("Unexpected observation configuration");
+      const start = parseStoredLocalNyToDate(startDate + "T00:00")?.getTime();
+      const end = Math.min(Date.now(), parseStoredLocalNyToDate(endDate + "T23:59")?.getTime());
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 74 * 3600000)
+        throw Error("Invalid observation range");
+      const stamp = t => new Date(t).toISOString().replace(/\.\d{3}Z$/, "Z");
+      const query = new URLSearchParams({
+        monitoring_location_id: "USGS-" + site, parameter_code: "72279",
+        datetime: stamp(start) + "/" + stamp(end), f: "json", limit: "1000", skipGeometry: "true",
+        properties: "monitoring_location_id,time_series_id,parameter_code,statistic_id,time,value,unit_of_measure,approval_status"
+      });
+      try {
+        const data = await fetchJson("https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?" + query,
+          { timeoutMs: 5000 });
+        return checkedGaugeRows(data, site, start, end);
+      } catch {
+        // The original USGS service provides a second route to the same gauge.
+        const backup = new URLSearchParams({
+          format: "json", sites: site, parameterCd: "72279",
+          startDT: stamp(start), endDT: stamp(end), siteStatus: "all"
+        });
+        const data = await fetchJson("https://waterservices.usgs.gov/nwis/iv/?" + backup, { timeoutMs: 5000 });
+        return checkedGaugeRows(data, site, start, end, true);
+      }
     }
+
+    async function fillUnpublishedObservedDay(dateStr) {
+      const archive = observedData;
+      const generation = archiveGeneration;
+      const last = observed15MinuteData?.archiveEndDate;
+      if (!archive || !last || dateStr < last || dateStr >= addDaysToDateKey(getTodayNyDateKey(), -2) ||
+          getObservedDayRecord(dateStr)?.liveBackfilled) return;
+      try {
+        const days = await fetchRecentUsgsObservedDays(dateStr, dateStr);
+        if (archive !== observedData || generation !== archiveGeneration) return;
+        days.forEach(addOrMergeObservedDayRecord);
+        observedDaysCache = null;
+        clearExportAvailabilityCache();
+      } catch {
+        // A failed request must never replace a stored observation with a forecast.
+      }
+    }
+
+    async function refreshVisiblePast() {
+      const refresh = observedData?.liveObservedRefresh;
+      const idle = () => !document.hidden && currentDataMode === "observed" && currentViewType === "observed-day" &&
+        !playTimer && !playbackInFlight && !exportInProgress && !loadObservedDay.pendingSelection &&
+        !switchDataMode.pendingObservedSelectionGeneration;
+      if (!refresh || refresh.promise || Date.now() < refresh.nextCheckAt || !idle()) return;
+      const generation = selectionGeneration;
+      const date = selectedObservedDate;
+      const oldEntry = currentSeriesHours[currentHourIndex];
+      if (!await extendObservedArchiveThroughToday() || !idle() || generation !== selectionGeneration ||
+          date !== selectedObservedDate || oldEntry !== currentSeriesHours[currentHourIndex]) return;
+      refreshObservedArchiveUi();
+      if (date && oldEntry && date >= addDaysToDateKey(getTodayNyDateKey(), -2))
+        await loadObservedDay(date, null, oldEntry);
+    }
+
+    const checkVisiblePast = () => refreshVisiblePast().catch(error => console.warn("Past refresh deferred.", error));
+    document.addEventListener("visibilitychange", checkVisiblePast);
+    window.setInterval(checkVisiblePast, 15 * 60000);
 
     function ensureObservedDatePlaceholders(startDate, endDate) {
       if (!startDate || !endDate || compareDateKeys(startDate, endDate) > 0) return;
@@ -12251,14 +12338,10 @@ function formatSelectedObservedDate(dateStr) {
       }
       if (refresh.promise) return refresh.promise;
       if (refresh.date === today && Date.now() < refresh.nextRefreshAt) return;
-      const publishedEndDate = refresh.publishedEndDate;
-      let startDate = today;
-      if (publishedEndDate && compareDateKeys(publishedEndDate, today) < 0) {
-        // Include the published tail on first load. Later refreshes only need
-        // a one-day overlap to pick up late readings across local midnight.
-        startDate = refresh.nextRefreshAt ? addDaysToDateKey(today, -1) : publishedEndDate;
-      }
-      if (refresh.retryStartDate && compareDateKeys(refresh.retryStartDate, startDate) < 0) startDate = refresh.retryStartDate;
+      // Two complete New York dates plus the current partial date fit a
+      // single USGS page even on the 25-hour daylight-saving transition.
+      const startDate = addDaysToDateKey(today, -2);
+      const calendarStart = refresh.publishedEndDate < startDate ? refresh.publishedEndDate : startDate;
       refresh.date = today;
 
       const request = (async () => {
@@ -12275,12 +12358,13 @@ function formatSelectedObservedDate(dateStr) {
           console.warn("Observed live USGS backfill failed; filling calendar placeholders through today.", err);
         }
 
-        ensureObservedDatePlaceholders(startDate, today);
+        ensureObservedDatePlaceholders(calendarStart, today);
         archive.archiveEndDate = today;
         archive.endDate = today;
         observedDaysCache = null;
         clearExportAvailabilityCache();
-        refresh.retryStartDate = hasReadings ? null : startDate;
+        const cycle = 6 * 3600000;
+        refresh.nextCheckAt = hasReadings ? (Math.floor(Date.now() / cycle) + 1) * cycle : Date.now() + 15 * 60000;
         refresh.nextRefreshAt = Date.now() + (succeeded ? 15 * 60000 : 60000);
         return true;
       })().finally(() => {
@@ -12960,6 +13044,9 @@ function populateCalendarSelectors() {
         : "";
       setFloodFrameStatus(loadingMessage, "info");
       await warmBackgroundData();
+      if (generation !== selectionGeneration) return;
+      // The warmup promise survives switches between Forecast and Past.
+      if (await extendObservedArchiveThroughToday()) refreshObservedArchiveUi();
       if (generation !== selectionGeneration) return;
       await renderCalendar();
       if (generation !== selectionGeneration) return;
