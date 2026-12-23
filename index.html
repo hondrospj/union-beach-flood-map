@@ -2190,6 +2190,8 @@ function cloneStyleObject(value) {
     }
 
     async function loadPhysicsForecast(force = false) {
+      // Legacy boundary rasters use a different model, even when cycle times match.
+      if (forecastData?.modelVersion === "v41") return null;
       if (!PHYSICS_FORECAST_POINTER_URL && !PHYSICS_FORECAST_CYCLE_POINTER_TEMPLATE) return null;
       if (Object.keys(physicsForecastManifests).length && !force) {
         return getActivePhysicsManifest();
@@ -2236,7 +2238,7 @@ function cloneStyleObject(value) {
     }
 
     function physicsManifestMatchesForecastCycle(manifest = getActivePhysicsManifest()) {
-      if (!manifest || !forecastData) return false;
+      if (!manifest || !forecastData || forecastData.modelVersion === "v41") return false;
       const physicsCycle = Date.parse(manifest?.petssSource?.cycleUtc || "");
       const dashboardCycle = Date.parse(forecastData?.petssCycleUtc || "");
       return Number.isFinite(physicsCycle) &&
@@ -3846,7 +3848,7 @@ function setDatumHelpOpen(isOpen) {
       forecastType: {
         title: "Forecast type",
         body: `
-          <p>Choose Lower End, Mean, or Upper End to compare forecast scenarios based on NOAA PETSS guidance. Upper End shows the upper water-depth estimate for this forecast.</p>
+          <p>The ShorelySafe forecast shows the weighted mean. Lower End and Upper End show the 5th and 95th percentiles for each hour.</p>
         `
       },
       overlay: {
@@ -9885,7 +9887,7 @@ function findClosestExportEntryForSlot(entries, slotMs, usedKeys = new Set(), to
       if (!status) return;
       const freshness = currentDataMode === "forecast" ? getForecastFreshness(getForecastSourceForNotice()) : null;
       const forecastNotice = freshness?.state === "stale"
-        ? `Forecast from ${formatFixedESTFromUtc(freshness.timestamp, true)} is over 72 hours old. Select Forecast to check for an update.`
+        ? `Forecast from ${formatFixedESTFromUtc(freshness.timestamp, true)} is out of date. Select Forecast to check for an update.`
         : "";
       const message = [forecastNotice, status.dataset.frameMessage].filter(Boolean).join(" ");
       const timeline = document.getElementById("timelineDock");
@@ -11322,7 +11324,7 @@ function formatSelectedObservedDate(dateStr) {
       const frameMetadata = { entry: frameEntry, stage: Number.isFinite(frameStage) ? frameStage : stageValue,
         phase, dataMode: currentDataMode, overlayMode: mode, overlayStage: stageValue, series,
         forecastSource: currentDataMode === "forecast" && forecastData
-          ? { petssCycleUtc: forecastData.petssCycleUtc, forecastEndUtc: forecastData.forecastEndUtc } : null };
+          ? { sourceCycleUtc: forecastData.sourceCycleUtc, weatherPaths: forecastData.weatherPaths, forecastEndUtc: forecastData.forecastEndUtc } : null };
 
       let releaseRaster = null;
       try {
@@ -11416,7 +11418,7 @@ function formatSelectedObservedDate(dateStr) {
       const frameStage = getStageValue(frameEntry);
       const frameMetadata = { entry: frameEntry, stage: Number.isFinite(frameStage) ? frameStage : (typeof stageValue !== "undefined" ? stageValue : null), phase: typeof phase !== "undefined" ? phase : "slack", dataMode: currentDataMode,
         forecastSource: currentDataMode === "forecast" && forecastData
-          ? { petssCycleUtc: forecastData.petssCycleUtc, forecastEndUtc: forecastData.forecastEndUtc } : null };
+          ? { sourceCycleUtc: forecastData.sourceCycleUtc, weatherPaths: forecastData.weatherPaths, forecastEndUtc: forecastData.forecastEndUtc } : null };
 
       toast("");
       ensureMap();
@@ -11542,7 +11544,7 @@ function formatSelectedObservedDate(dateStr) {
             : "Cell-by-cell maximum depth from every 15-minute physics frame in this local day.")
           : (currentOverlayMode === "dynamic"
             ? "Flood-impact bands reached by this exact 15-minute shallow-water simulation."
-            : "Exact 15-minute nonlinear shallow-water simulation for this PETSS boundary level."))
+            : "Exact 15-minute nonlinear shallow-water simulation for this boundary level."))
         : buildNotes(rawStage, displayStage);
       toast(note);
 
@@ -11686,15 +11688,146 @@ function formatSelectedObservedDate(dateStr) {
       updateSliderProgress();
     }
 
-    const MAX_FORECAST_SOURCE_AGE_MS = 72 * 60 * 60 * 1000;
+    // Use the published V41 hourly outlooks. Each response represents one complete model run.
+    const V41_FEEDS = [
+      {file: "intraday", paths: 103, hours: 144, slot: 6, maxAge: 18},
+      {file: "latest", paths: 124, hours: 360, slot: 0, maxAge: 30}
+    ];
+    const V41_HOUR = 3600000;
+    const V41_SPAN = 84;
+    const V41_BASE = "https://hondrospj.github.io/shorelysafe-outlooks/data/";
+    const V41_TOWN = {"slug":"union-beach","station":"8531592","gauge":"01407081","nws":"KSBN4","offset":2.92,"name":"Keansburg","thresholds":[7,8,9]};
+
+    function verifyV41(ok) {
+      if (!ok) throw new Error("Missing or invalid ShorelySafe forecast for this gauge.");
+    }
+
+    function checkV41Issue(feed, issued, generated, now) {
+      const issue = Date.parse(issued);
+      const made = Date.parse(generated);
+      verifyV41(issue % (12 * V41_HOUR) === feed.slot * V41_HOUR && issue <= now &&
+        now - issue <= feed.maxAge * V41_HOUR && made >= issue && made <= now + 300000);
+      return issue;
+    }
+
+    function v41TownForecast(doc, feed, now) {
+      const {slug, station, gauge, nws, offset, name, thresholds} = V41_TOWN;
+      const issue = checkV41Issue(feed, doc.issue, doc.generated, now);
+      const town = doc.towns.find(t => t.slug === slug);
+      const site = doc.stations.find(s => s.id === nws);
+      const series = doc.series[nws];
+      const matches = a => Array.isArray(a) && a.length === 3 && thresholds.every((n, i) => n === a[i]);
+      verifyV41(doc.schema === 3 && doc.model === "V41" && doc.forecast_hours === feed.hours &&
+        !doc.replay && town?.key === nws && town.nws_id === nws && town.gauge_id === gauge &&
+        town.gauge_agency === "USGS" && town.gauge === name && town.adjustment_ft === 0 &&
+        site?.gage === gauge && site.agency === "USGS" && matches(town.thresholds) && matches(site.thresholds) &&
+        series?.model === "V41" && series.paths === feed.paths && series.days.length === feed.hours / 24);
+
+      // UTC offsets are implicit in each day's first instant. Do not assume 24 hours
+      // on daylight-saving transitions. A closing midnight repeats on the next day.
+      const rows = new Map();
+      let last;
+      for (const day of series.days) {
+        const t0 = Date.parse(day.utc);
+        const count = day.hours.length;
+        verifyV41(count > 0 && count <= 26 && t0 > issue && t0 % V41_HOUR === 0 &&
+          (last === undefined || t0 === last) &&
+          [day.low, day.mean, day.high].every(a => Array.isArray(a) && a.length === count));
+        for (let i = 0; i < count; i++) {
+          const t = t0 + i * V41_HOUR;
+          const values = [day.low[i], day.mean[i], day.high[i]];
+          const previous = rows.get(t);
+          verifyV41(t <= issue + feed.hours * V41_HOUR && values.every(Number.isFinite) &&
+            values[0] <= values[1] && values[1] <= values[2] &&
+            (!previous || previous.every((v, k) => v === values[k])));
+          rows.set(t, values);
+          last = t;
+        }
+      }
+
+      const start = Math.floor(now / V41_HOUR) * V41_HOUR;
+      const end = start + V41_SPAN * V41_HOUR;
+      const scenarios = {
+        lowEnd: { label: "5th percentile", product: "p05", hours: [] },
+        mean: { label: "Weighted mean", product: "mean", hours: [] },
+        highEnd: { label: "95th percentile", product: "p95", hours: [] }
+      };
+      for (let t = start; t <= end; t += V41_HOUR) {
+        const levels = rows.get(t);
+        verifyV41(levels);
+        Object.values(scenarios).forEach((scenario, i) => {
+          const mllwStageFt = levels[i];
+          scenario.hours.push({
+            timeUtc: new Date(t).toISOString(),
+            mllwStageFt,
+            navd88StageFt: Number((mllwStageFt - offset).toFixed(6))
+          });
+        });
+      }
+      return {
+        schema: "shorelysafe-v41-town-map-forecast-v1", modelVersion: "v41",
+        sourceType: "SHORELYSAFE_V41_OUTLOOK", sourceUrl: V41_BASE + feed.file + ".json",
+        sourceCycleUtc: doc.issue, issuedUtc: doc.generated, weatherPaths: series.paths,
+        stationId: station, usgsGaugeId: gauge, gaugeName: name, nwsId: nws,
+        sourceDatum: "MLLW", mapDatum: "NAVD88", navd88OffsetFromMllwFt: -offset,
+        forecastStartUtc: new Date(start).toISOString(), forecastEndUtc: new Date(end).toISOString(),
+        scenarioForecasts: scenarios, hours: scenarios.mean.hours
+      };
+    }
+
+    function checkV41Snapshot(data, now) {
+      const {station, gauge, nws, offset} = V41_TOWN;
+      const feed = V41_FEEDS.find(f => f.paths === data.weatherPaths);
+      verifyV41(feed && data.schema === "shorelysafe-v41-town-map-forecast-v1" && data.modelVersion === "v41" &&
+        data.sourceType === "SHORELYSAFE_V41_OUTLOOK" && data.sourceUrl === V41_BASE + feed.file + ".json" &&
+        data.stationId === station && data.usgsGaugeId === gauge && data.nwsId === nws &&
+        data.sourceDatum === "MLLW" && data.mapDatum === "NAVD88" && data.navd88OffsetFromMllwFt === -offset);
+      const issue = checkV41Issue(feed, data.sourceCycleUtc, data.issuedUtc, now);
+      const start = Date.parse(data.forecastStartUtc);
+      const end = Date.parse(data.forecastEndUtc);
+      verifyV41(start > issue && start <= now && now < end && start % V41_HOUR === 0 &&
+        end === start + V41_SPAN * V41_HOUR && end <= issue + feed.hours * V41_HOUR);
+      const groups = ["lowEnd", "mean", "highEnd"].map(k => data.scenarioForecasts[k].hours);
+      verifyV41(groups.every(a => Array.isArray(a) && a.length === V41_SPAN + 1));
+      for (let i = 0; i <= V41_SPAN; i++) {
+        const rows = groups.map(a => a[i]);
+        verifyV41(rows.every(r => Date.parse(r.timeUtc) === start + i * V41_HOUR &&
+          Number.isFinite(r.navd88StageFt) && Number.isFinite(r.mllwStageFt) &&
+          Math.abs(r.mllwStageFt - offset - r.navd88StageFt) < 1e-6) &&
+          rows[0].mllwStageFt <= rows[1].mllwStageFt && rows[1].mllwStageFt <= rows[2].mllwStageFt);
+      }
+      return {...data, hours: groups[1]};
+    }
+
+    async function readV41Forecast(config, snapshotUrl, previous) {
+      verifyV41(config.site.usgsGaugeId === V41_TOWN.gauge && config.site.petssGaugeId === V41_TOWN.station &&
+        config.datums.navd88OffsetFromMllwFt === -V41_TOWN.offset);
+      const now = Date.now();
+      const results = await Promise.allSettled(V41_FEEDS.map(async feed => {
+        const url = V41_BASE + feed.file + ".json";
+        const doc = await fetchJson(withFreshJsonUrl(url), {timeoutMs: 5500});
+        return v41TownForecast(doc, feed, now);
+      }));
+      const candidates = results.filter(r => r.status === "fulfilled").map(r => r.value);
+      if (previous) {
+        try { candidates.push(checkV41Snapshot(previous, now)); } catch { /* Older run has aged out. */ }
+      }
+      if (!candidates.length) {
+        const backup = await fetchJson(withFreshJsonUrl(snapshotUrl), {timeoutMs: 4000});
+        return checkV41Snapshot(backup, now);
+      }
+      return candidates.sort((a, b) => Date.parse(b.sourceCycleUtc) - Date.parse(a.sourceCycleUtc))[0];
+    }
+
     let forecastFreshnessTimer = null;
 
     function getForecastFreshness(data, now = Date.now()) {
       const end = Date.parse(data?.forecastEndUtc || "");
-      const cycle = Date.parse(data?.petssCycleUtc || "");
+      const cycle = Date.parse(data?.sourceCycleUtc || "");
       if (end <= now) return { state: "expired", timestamp: data.forecastEndUtc };
-      const staleAt = cycle + MAX_FORECAST_SOURCE_AGE_MS + 1;
-      if (staleAt <= now) return { state: "stale", timestamp: data.petssCycleUtc, nextCheck: end };
+      const maxAge = V41_FEEDS.find(feed => feed.paths === data?.weatherPaths)?.maxAge ?? 18;
+      const staleAt = cycle + maxAge * V41_HOUR + 1;
+      if (staleAt <= now) return { state: "stale", timestamp: data.sourceCycleUtc, nextCheck: end };
       return { state: null, nextCheck: Math.min(
         Number.isFinite(end) ? end : Infinity,
         Number.isFinite(staleAt) ? staleAt : Infinity
@@ -11754,7 +11887,7 @@ function formatSelectedObservedDate(dateStr) {
           renderTimelineDays();
         }
         try {
-          const payload = await fetchJson(withFreshJsonUrl(FORECAST_URL));
+          const payload = await readV41Forecast(TOWN_CONFIG, FORECAST_URL, previousForecastData);
           if (generation !== selectionGeneration || floodSelectionToken !== lastRenderToken) return false;
           const scenarios = Object.keys(FORECAST_SCENARIOS);
           const usable = new Set(scenarios.filter(scenario => hasUsableScenario(payload, scenario)));
@@ -11762,11 +11895,11 @@ function formatSelectedObservedDate(dateStr) {
             throw new Error("The forecast response is missing usable scenario data.");
           }
           if (options.retryStale) {
-            const cycle = Date.parse(payload.petssCycleUtc || "");
+            const cycle = Date.parse(payload.sourceCycleUtc || "");
             const issued = Date.parse(payload.issuedUtc || "");
             const end = Date.parse(payload.forecastEndUtc || "");
             if (![cycle, issued, end].every(Number.isFinite) || cycle > issued || end <= issued ||
-                issued - Date.now() > 60 * 60 * 1000 || cycle < Date.parse(previousForecastData?.petssCycleUtc || "") ||
+                issued - Date.now() > 60 * 60 * 1000 || cycle < Date.parse(previousForecastData?.sourceCycleUtc || "") ||
                 getForecastFreshness(payload).state) {
               throw new Error("The updated forecast guidance has no usable current coverage.");
             }
