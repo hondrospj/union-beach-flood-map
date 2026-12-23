@@ -3847,9 +3847,10 @@ function setDatumHelpOpen(isOpen) {
       },
       forecastType: {
         title: "Forecast type",
-        body: `
-          <p>The ShorelySafe forecast shows the weighted mean. Lower End and Upper End show the 5th and 95th percentiles for each hour.</p>
-        `
+        get body() {
+          const bounds = forecastData?.scenarioForecasts?.lowEnd?.product === "p10" ? "10th and 90th" : "5th and 95th";
+          return `<p>The ShorelySafe forecast shows the weighted mean. Lower End and Upper End show the ${bounds} percentiles for each hour.</p>`;
+        }
       },
       overlay: {
         title: "Overlay",
@@ -11691,7 +11692,9 @@ function formatSelectedObservedDate(dateStr) {
     // Use the published V41 hourly outlooks. Each response represents one complete model run.
     const V41_FEEDS = [
       {file: "intraday", paths: 103, hours: 144, slot: 6, maxAge: 18},
-      {file: "latest", paths: 124, hours: 360, slot: 0, maxAge: 30}
+      {file: "latest", paths: 124, hours: 360, slot: 0, maxAge: 30},
+      {url: "https://hondrospj.github.io/statewide-service/data/v41_forecasts_mllw.json",
+        paths: 103, hours: 144, slot: 0, maxAge: 18}
     ];
     const V41_HOUR = 3600000;
     const V41_SPAN = 84;
@@ -11705,13 +11708,13 @@ function formatSelectedObservedDate(dateStr) {
     function checkV41Issue(feed, issued, generated, now) {
       const issue = Date.parse(issued);
       const made = Date.parse(generated);
-      verifyV41(issue % (12 * V41_HOUR) === feed.slot * V41_HOUR && issue <= now &&
+      verifyV41(issue % ((feed.url ? 6 : 12) * V41_HOUR) === feed.slot * V41_HOUR && issue <= now &&
         now - issue <= feed.maxAge * V41_HOUR && made >= issue && made <= now + 300000);
       return issue;
     }
 
     function v41TownForecast(doc, feed, now) {
-      const {slug, station, gauge, nws, offset, name, thresholds} = V41_TOWN;
+      const {slug, gauge, nws, name, thresholds} = V41_TOWN;
       const issue = checkV41Issue(feed, doc.issue, doc.generated, now);
       const town = doc.towns.find(t => t.slug === slug);
       const site = doc.stations.find(s => s.id === nws);
@@ -11745,12 +11748,46 @@ function formatSelectedObservedDate(dateStr) {
         }
       }
 
+      return makeV41Window(rows, feed, now, doc.issue, doc.generated);
+    }
+
+    // The statewide publisher exports all four native V41 cycles. Its tails
+    // are P10 and P90. Keep those bounds with their own mean and model issue.
+    function v41StatewideForecast(doc, feed, now) {
+      const {station, gauge, offset} = V41_TOWN;
+      const site = doc.stations?.[station];
+      const issue = checkV41Issue(feed, doc.model_time_utc, doc.generated_utc, now);
+      verifyV41(doc.schema_version === 1 && doc.model_version === "v41" && !doc.replay &&
+        doc.datum === "MLLW" && doc.units === "ft" && doc.forecast_statistic === "ensemble_mean" &&
+        site?.station_id === station && site.gauge_id === gauge && site.gauge_agency === "USGS" &&
+        site.datum === "MLLW" && site.navd88_to_mllw_ft === offset &&
+        site.model_time_utc === doc.model_time_utc && site.physical_paths === feed.paths &&
+        !Object.hasOwn(site, "issued_crest_hold") && /^[0-9a-f]{64}$/.test(site.forecast_receipt_sha256) &&
+        Array.isArray(site.points) && site.points.length === site.forecast_hours &&
+        site.forecast_hours >= feed.hours && site.forecast_hours <= 360 &&
+        Date.parse(site.through_utc) === issue + site.forecast_hours * V41_HOUR);
+      const rows = new Map();
+      for (const [i, point] of site.points.entries()) {
+        const time = Date.parse(point.t);
+        const levels = [point.source_twl10p, point.fcst, point.source_twl90p];
+        verifyV41(time === issue + (i + 1) * V41_HOUR && levels.every(Number.isFinite) &&
+          Number.isFinite(point.tide) && Number.isFinite(point.surge) &&
+          levels[0] <= levels[1] && levels[1] <= levels[2]);
+        rows.set(time, levels);
+      }
+      const data = makeV41Window(rows, feed, now, doc.model_time_utc, doc.generated_utc);
+      data.forecastReceiptSha256 = site.forecast_receipt_sha256;
+      return data;
+    }
+
+    function makeV41Window(rows, feed, now, cycle, issued) {
+      const {station, gauge, nws, offset, name} = V41_TOWN;
       const start = Math.floor(now / V41_HOUR) * V41_HOUR;
       const end = start + V41_SPAN * V41_HOUR;
       const scenarios = {
-        lowEnd: { label: "5th percentile", product: "p05", hours: [] },
+        lowEnd: { label: feed.url ? "10th percentile" : "5th percentile", product: feed.url ? "p10" : "p05", hours: [] },
         mean: { label: "Weighted mean", product: "mean", hours: [] },
-        highEnd: { label: "95th percentile", product: "p95", hours: [] }
+        highEnd: { label: feed.url ? "90th percentile" : "95th percentile", product: feed.url ? "p90" : "p95", hours: [] }
       };
       for (let t = start; t <= end; t += V41_HOUR) {
         const levels = rows.get(t);
@@ -11766,8 +11803,9 @@ function formatSelectedObservedDate(dateStr) {
       }
       return {
         schema: "shorelysafe-v41-town-map-forecast-v1", modelVersion: "v41",
-        sourceType: "SHORELYSAFE_V41_OUTLOOK", sourceUrl: V41_BASE + feed.file + ".json",
-        sourceCycleUtc: doc.issue, issuedUtc: doc.generated, weatherPaths: series.paths,
+        sourceType: feed.url ? "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" : "SHORELYSAFE_V41_OUTLOOK",
+        sourceUrl: feed.url || V41_BASE + feed.file + ".json",
+        sourceCycleUtc: cycle, issuedUtc: issued, weatherPaths: feed.paths,
         stationId: station, usgsGaugeId: gauge, gaugeName: name, nwsId: nws,
         sourceDatum: "MLLW", mapDatum: "NAVD88", navd88OffsetFromMllwFt: -offset,
         forecastStartUtc: new Date(start).toISOString(), forecastEndUtc: new Date(end).toISOString(),
@@ -11777,9 +11815,11 @@ function formatSelectedObservedDate(dateStr) {
 
     function checkV41Snapshot(data, now) {
       const {station, gauge, nws, offset} = V41_TOWN;
-      const feed = V41_FEEDS.find(f => f.paths === data.weatherPaths);
+      const feed = V41_FEEDS.find(f => f.paths === data.weatherPaths &&
+        (f.url || V41_BASE + f.file + ".json") === data.sourceUrl);
       verifyV41(feed && data.schema === "shorelysafe-v41-town-map-forecast-v1" && data.modelVersion === "v41" &&
-        data.sourceType === "SHORELYSAFE_V41_OUTLOOK" && data.sourceUrl === V41_BASE + feed.file + ".json" &&
+        (feed.url ? data.sourceType === "SHORELYSAFE_V41_WEIGHTED_ECMWF_103_PATHS" &&
+          /^[0-9a-f]{64}$/.test(data.forecastReceiptSha256) : data.sourceType === "SHORELYSAFE_V41_OUTLOOK") &&
         data.stationId === station && data.usgsGaugeId === gauge && data.nwsId === nws &&
         data.sourceDatum === "MLLW" && data.mapDatum === "NAVD88" && data.navd88OffsetFromMllwFt === -offset);
       const issue = checkV41Issue(feed, data.sourceCycleUtc, data.issuedUtc, now);
@@ -11787,7 +11827,11 @@ function formatSelectedObservedDate(dateStr) {
       const end = Date.parse(data.forecastEndUtc);
       verifyV41(start > issue && start <= now && now < end && start % V41_HOUR === 0 &&
         end === start + V41_SPAN * V41_HOUR && end <= issue + feed.hours * V41_HOUR);
-      const groups = ["lowEnd", "mean", "highEnd"].map(k => data.scenarioForecasts[k].hours);
+      const products = feed.url ? ["p10", "mean", "p90"] : ["p05", "mean", "p95"];
+      const groups = ["lowEnd", "mean", "highEnd"].map((k, i) => {
+        verifyV41(data.scenarioForecasts[k].product === products[i]);
+        return data.scenarioForecasts[k].hours;
+      });
       verifyV41(groups.every(a => Array.isArray(a) && a.length === V41_SPAN + 1));
       for (let i = 0; i <= V41_SPAN; i++) {
         const rows = groups.map(a => a[i]);
@@ -11804,9 +11848,9 @@ function formatSelectedObservedDate(dateStr) {
         config.datums.navd88OffsetFromMllwFt === -V41_TOWN.offset);
       const now = Date.now();
       const results = await Promise.allSettled(V41_FEEDS.map(async feed => {
-        const url = V41_BASE + feed.file + ".json";
+        const url = feed.url || V41_BASE + feed.file + ".json";
         const doc = await fetchJson(withFreshJsonUrl(url), {timeoutMs: 5500});
-        return v41TownForecast(doc, feed, now);
+        return feed.url ? v41StatewideForecast(doc, feed, now) : v41TownForecast(doc, feed, now);
       }));
       const candidates = results.filter(r => r.status === "fulfilled").map(r => r.value);
       if (previous) {
@@ -11816,7 +11860,10 @@ function formatSelectedObservedDate(dateStr) {
         const backup = await fetchJson(withFreshJsonUrl(snapshotUrl), {timeoutMs: 4000});
         return checkV41Snapshot(backup, now);
       }
-      return candidates.sort((a, b) => Date.parse(b.sourceCycleUtc) - Date.parse(a.sourceCycleUtc))[0];
+      // A newer run wins. Preserve the outlook range for matching model issues.
+      const outlook = data => Number(data.sourceType === "SHORELYSAFE_V41_OUTLOOK");
+      return candidates.sort((a, b) => Date.parse(b.sourceCycleUtc) - Date.parse(a.sourceCycleUtc) ||
+        outlook(b) - outlook(a))[0];
     }
 
     let forecastFreshnessTimer = null;
