@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "USGS six-minute observations aggregated to hourly maxima; companion observed15min.json uses exact quarter-hour anchors",
-  "lastProcessedISO": "2026-12-31T08:33:42Z",
+  "lastProcessedISO": "2026-12-31T14:52:52Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2026-12-31",
   "navd88OffsetFromMllwFt": -2.92,
@@ -1663478,11 +1663478,61 @@
           "navd88StageFt": 2.63,
           "mllwStageFt": 5.55,
           "hydraulicPhase": "slack"
+        },
+        {
+          "hourIndex": 3,
+          "timeUtc": "2026-12-31T08:00:00Z",
+          "timeLocal": "2026-12-31T03:00",
+          "timeEST": "2026-12-31T03:00",
+          "displayTimeEST": "2026-12-31T03:00",
+          "navd88StageFt": 1.94,
+          "mllwStageFt": 4.86,
+          "hydraulicPhase": "draining"
+        },
+        {
+          "hourIndex": 4,
+          "timeUtc": "2026-12-31T09:00:00Z",
+          "timeLocal": "2026-12-31T04:00",
+          "timeEST": "2026-12-31T04:00",
+          "displayTimeEST": "2026-12-31T04:00",
+          "navd88StageFt": 0.97,
+          "mllwStageFt": 3.89,
+          "hydraulicPhase": "draining"
+        },
+        {
+          "hourIndex": 5,
+          "timeUtc": "2026-12-31T10:00:00Z",
+          "timeLocal": "2026-12-31T05:00",
+          "timeEST": "2026-12-31T05:00",
+          "displayTimeEST": "2026-12-31T05:00",
+          "navd88StageFt": -0.12,
+          "mllwStageFt": 2.8,
+          "hydraulicPhase": "draining"
+        },
+        {
+          "hourIndex": 6,
+          "timeUtc": "2026-12-31T11:00:00Z",
+          "timeLocal": "2026-12-31T06:00",
+          "timeEST": "2026-12-31T06:00",
+          "displayTimeEST": "2026-12-31T06:00",
+          "navd88StageFt": -0.95,
+          "mllwStageFt": 1.97,
+          "hydraulicPhase": "draining"
+        },
+        {
+          "hourIndex": 7,
+          "timeUtc": "2026-12-31T12:00:00Z",
+          "timeLocal": "2026-12-31T07:00",
+          "timeEST": "2026-12-31T07:00",
+          "displayTimeEST": "2026-12-31T07:00",
+          "navd88StageFt": -1.69,
+          "mllwStageFt": 1.23,
+          "hydraulicPhase": "draining"
         }
       ]
     }
   ],
   "fullArchiveBuiltISO": "2026-08-10T02:18:29Z",
   "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407081&parameterCd=72279&startDT=2026-08-09T04%3A00%3A00Z&endDT=2026-08-10T02%3A00%3A00Z&siteStatus=all",
-  "lastIncrementalUpdateISO": "2026-12-31T08:33:42Z"
+  "lastIncrementalUpdateISO": "2026-12-31T14:52:52Z"
 }
