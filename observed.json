@@ -7,7 +7,7 @@
   "datum": "NAVD88",
   "timeZone": "America/New_York",
   "method": "USGS six-minute observations aggregated to hourly maxima; companion observed15min.json uses exact quarter-hour anchors",
-  "lastProcessedISO": "2027-01-01T13:46:27Z",
+  "lastProcessedISO": "2027-01-01T14:55:17Z",
   "archiveStartDate": "2007-10-01",
   "archiveEndDate": "2027-01-01",
   "navd88OffsetFromMllwFt": -2.92,
@@ -1663776,11 +1663776,21 @@
           "navd88StageFt": -0.7,
           "mllwStageFt": 2.22,
           "hydraulicPhase": "draining"
+        },
+        {
+          "hourIndex": 8,
+          "timeUtc": "2027-01-01T13:00:00Z",
+          "timeLocal": "2027-01-01T08:00",
+          "timeEST": "2027-01-01T08:00",
+          "displayTimeEST": "2027-01-01T08:00",
+          "navd88StageFt": -1.26,
+          "mllwStageFt": 1.66,
+          "hydraulicPhase": "draining"
         }
       ]
     }
   ],
   "fullArchiveBuiltISO": "2026-08-10T02:18:29Z",
   "sourceUrlTemplate": "https://waterservices.usgs.gov/nwis/iv/?format=json&sites=01407081&parameterCd=72279&startDT=2026-08-09T04%3A00%3A00Z&endDT=2026-08-10T02%3A00%3A00Z&siteStatus=all",
-  "lastIncrementalUpdateISO": "2027-01-01T13:46:27Z"
+  "lastIncrementalUpdateISO": "2027-01-01T14:55:17Z"
 }
